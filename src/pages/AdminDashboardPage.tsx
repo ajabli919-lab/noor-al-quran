@@ -11,6 +11,7 @@ import {
   Trash2,
   Save,
   BookMarked,
+  Edit3,
 } from 'lucide-react';
 import { Article, Dhikr, Reciter, Surah } from '../types';
 import { apiFetch } from '../utils/api';
@@ -34,6 +35,10 @@ export function AdminDashboardPage() {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [toast, setToast] = useState('');
 
+  const [editingReciterId, setEditingReciterId] = useState<number | null>(null);
+  const [editingDhikrId, setEditingDhikrId] = useState<number | null>(null);
+  const [editingArticleId, setEditingArticleId] = useState<number | null>(null);
+
   // Forms state
   const [newReciter, setNewReciter] = useState({
     name_ar: '',
@@ -42,12 +47,14 @@ export function AdminDashboardPage() {
     riwayah: 'حفص عن عاصم - مرتل',
     country: '',
     bio_ar: '',
+    image_url: '/images/emblem-medallion.jpg',
     server_url: '',
     everyayah_folder: '',
   });
 
   const [newDhikr, setNewDhikr] = useState({
     category: 'morning',
+    category_label: 'أذكار الصباح',
     title: '',
     text_ar: '',
     fadl: '',
@@ -235,27 +242,59 @@ export function AdminDashboardPage() {
               style={{ padding: 22, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}
               onSubmit={async (e) => {
                 e.preventDefault();
-                await apiFetch('/api/admin/reciters', { method: 'POST', body: JSON.stringify(newReciter) });
+                if (editingReciterId) {
+                  await apiFetch(`/api/admin/reciters/${editingReciterId}`, {
+                    method: 'PUT',
+                    body: JSON.stringify(newReciter),
+                  });
+                  notify('تم تحديث بيانات القارئ بنجاح ✓');
+                  setEditingReciterId(null);
+                } else {
+                  await apiFetch('/api/admin/reciters', { method: 'POST', body: JSON.stringify(newReciter) });
+                  notify('تمت إضافة القارئ بنجاح ✓');
+                }
                 setNewReciter({
                   name_ar: '', name_en: '', title_ar: 'قارئ القرآن الكريم',
-                  riwayah: 'حفص عن عاصم - مرتل', country: '', bio_ar: '', server_url: '', everyayah_folder: '',
+                  riwayah: 'حفص عن عاصم - مرتل', country: '', bio_ar: '',
+                  image_url: '/images/emblem-medallion.jpg', server_url: '', everyayah_folder: '',
                 });
-                notify('تمت إضافة القارئ بنجاح ✓');
                 loadAdminData();
               }}
             >
-              <h3 style={{ gridColumn: '1 / -1', margin: 0 }}>إضافة قارئ جديد</h3>
+              <h3 style={{ gridColumn: '1 / -1', margin: 0 }}>
+                {editingReciterId ? 'تعديل بيانات القارئ' : 'إضافة قارئ جديد'}
+              </h3>
               <input className="input" placeholder="الاسم بالعربية" value={newReciter.name_ar} onChange={(e) => setNewReciter({ ...newReciter, name_ar: e.target.value })} required />
               <input className="input" placeholder="الاسم بالإنجليزية" value={newReciter.name_en} onChange={(e) => setNewReciter({ ...newReciter, name_en: e.target.value })} required dir="ltr" />
               <input className="input" placeholder="الصفة / اللقب" value={newReciter.title_ar} onChange={(e) => setNewReciter({ ...newReciter, title_ar: e.target.value })} />
               <input className="input" placeholder="الرواية" value={newReciter.riwayah} onChange={(e) => setNewReciter({ ...newReciter, riwayah: e.target.value })} />
               <input className="input" placeholder="الدولة" value={newReciter.country} onChange={(e) => setNewReciter({ ...newReciter, country: e.target.value })} />
+              <input className="input" placeholder="رابط الصورة (اختياري)" value={newReciter.image_url} onChange={(e) => setNewReciter({ ...newReciter, image_url: e.target.value })} dir="ltr" />
               <input className="input" placeholder="رابط خادم السور MP3 (https://.../)" value={newReciter.server_url} onChange={(e) => setNewReciter({ ...newReciter, server_url: e.target.value })} required dir="ltr" />
               <input className="input" placeholder="مجلد EveryAyah (اختياري)" value={newReciter.everyayah_folder} onChange={(e) => setNewReciter({ ...newReciter, everyayah_folder: e.target.value })} dir="ltr" />
               <input className="input" style={{ gridColumn: '1 / -1' }} placeholder="نبذة تعريفية عن القارئ" value={newReciter.bio_ar} onChange={(e) => setNewReciter({ ...newReciter, bio_ar: e.target.value })} />
-              <button type="submit" className="btn btn-primary" style={{ justifySelf: 'start' }}>
-                <Plus size={16} /> إضافة القارئ
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-primary">
+                  {editingReciterId ? <Save size={16} /> : <Plus size={16} />}
+                  <span>{editingReciterId ? 'حفظ التعديلات' : 'إضافة القارئ'}</span>
+                </button>
+                {editingReciterId && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => {
+                      setEditingReciterId(null);
+                      setNewReciter({
+                        name_ar: '', name_en: '', title_ar: 'قارئ القرآن الكريم',
+                        riwayah: 'حفص عن عاصم - مرتل', country: '', bio_ar: '',
+                        image_url: '/images/emblem-medallion.jpg', server_url: '', everyayah_folder: '',
+                      });
+                    }}
+                  >
+                    إلغاء
+                  </button>
+                )}
+              </div>
             </form>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -265,17 +304,40 @@ export function AdminDashboardPage() {
                     <strong>{r.name_ar}</strong> ({r.riwayah})
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }} dir="ltr">{r.server_url}</div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={async () => {
-                      await apiFetch(`/api/admin/reciters/${r.id}`, { method: 'DELETE' });
-                      notify('تم حذف القارئ');
-                      loadAdminData();
-                    }}
-                  >
-                    <Trash2 size={14} /> حذف
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-gold btn-sm"
+                      onClick={() => {
+                        setEditingReciterId(r.id);
+                        setNewReciter({
+                          name_ar: r.name_ar,
+                          name_en: r.name_en,
+                          title_ar: r.title_ar,
+                          riwayah: r.riwayah,
+                          country: r.country,
+                          bio_ar: r.bio_ar,
+                          image_url: r.image_url,
+                          server_url: r.server_url,
+                          everyayah_folder: r.everyayah_folder || '',
+                        });
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                    >
+                      <Edit3 size={14} /> تعديل
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={async () => {
+                        await apiFetch(`/api/admin/reciters/${r.id}`, { method: 'DELETE' });
+                        notify('تم حذف القارئ');
+                        loadAdminData();
+                      }}
+                    >
+                      <Trash2 size={14} /> حذف
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -326,13 +388,29 @@ export function AdminDashboardPage() {
               style={{ padding: 22, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}
               onSubmit={async (e) => {
                 e.preventDefault();
-                await apiFetch('/api/admin/adhkar', { method: 'POST', body: JSON.stringify(newDhikr) });
-                setNewDhikr({ category: 'morning', title: '', text_ar: '', fadl: '', reference: '', repeat_count: 1 });
-                notify('تمت إضافة الذكر ✓');
+                const catLabels: Record<string, string> = {
+                  morning: 'أذكار الصباح',
+                  evening: 'أذكار المساء',
+                  prayer: 'أذكار الصلاة',
+                  sleep: 'أذكار النوم والاستيقاظ',
+                  duas: 'أدعية قرآنية ونبوية',
+                };
+                const payload = { ...newDhikr, category_label: catLabels[newDhikr.category] || 'أدعية' };
+                if (editingDhikrId) {
+                  await apiFetch(`/api/admin/adhkar/${editingDhikrId}`, { method: 'PUT', body: JSON.stringify(payload) });
+                  notify('تم تحديث الذكر ✓');
+                  setEditingDhikrId(null);
+                } else {
+                  await apiFetch('/api/admin/adhkar', { method: 'POST', body: JSON.stringify(payload) });
+                  notify('تمت إضافة الذكر ✓');
+                }
+                setNewDhikr({ category: 'morning', category_label: 'أذكار الصباح', title: '', text_ar: '', fadl: '', reference: '', repeat_count: 1 });
                 loadAdminData();
               }}
             >
-              <h3 style={{ gridColumn: '1 / -1', margin: 0 }}>إضافة ذكر أو دعاء جديد</h3>
+              <h3 style={{ gridColumn: '1 / -1', margin: 0 }}>
+                {editingDhikrId ? 'تعديل الذكر' : 'إضافة ذكر أو دعاء جديد'}
+              </h3>
               <select className="select" value={newDhikr.category} onChange={(e) => setNewDhikr({ ...newDhikr, category: e.target.value })}>
                 <option value="morning">أذكار الصباح</option>
                 <option value="evening">أذكار المساء</option>
@@ -345,14 +423,29 @@ export function AdminDashboardPage() {
               <input className="input" placeholder="المصدر / التخريج" value={newDhikr.reference} onChange={(e) => setNewDhikr({ ...newDhikr, reference: e.target.value })} />
               <textarea className="textarea" style={{ gridColumn: '1 / -1' }} rows={3} placeholder="نص الذكر أو الدعاء" value={newDhikr.text_ar} onChange={(e) => setNewDhikr({ ...newDhikr, text_ar: e.target.value })} required />
               <input className="input" style={{ gridColumn: '1 / -1' }} placeholder="فضل الذكر" value={newDhikr.fadl} onChange={(e) => setNewDhikr({ ...newDhikr, fadl: e.target.value })} />
-              <button type="submit" className="btn btn-primary" style={{ justifySelf: 'start' }}>
-                <Plus size={16} /> إضافة الذكر
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-primary">
+                  {editingDhikrId ? <Save size={16} /> : <Plus size={16} />}
+                  <span>{editingDhikrId ? 'حفظ التعديلات' : 'إضافة الذكر'}</span>
+                </button>
+                {editingDhikrId && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => {
+                      setEditingDhikrId(null);
+                      setNewDhikr({ category: 'morning', category_label: 'أذكار الصباح', title: '', text_ar: '', fadl: '', reference: '', repeat_count: 1 });
+                    }}
+                  >
+                    إلغاء
+                  </button>
+                )}
+              </div>
             </form>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {adhkar.map((d) => (
-                <div key={d.id} className="card" style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <div key={d.id} className="card" style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <div>
                     <span className="badge badge-gold">{d.category_label}</span>{' '}
                     <strong>{d.title}</strong> ({toArabicDigits(d.repeat_count)} مرات)
@@ -360,17 +453,38 @@ export function AdminDashboardPage() {
                       {d.text_ar.slice(0, 100)}...
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={async () => {
-                      await apiFetch(`/api/admin/adhkar/${d.id}`, { method: 'DELETE' });
-                      notify('تم حذف الذكر');
-                      loadAdminData();
-                    }}
-                  >
-                    <Trash2 size={14} /> حذف
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-gold btn-sm"
+                      onClick={() => {
+                        setEditingDhikrId(d.id);
+                        setNewDhikr({
+                          category: d.category,
+                          category_label: d.category_label,
+                          title: d.title,
+                          text_ar: d.text_ar,
+                          fadl: d.fadl,
+                          reference: d.reference,
+                          repeat_count: d.repeat_count,
+                        });
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                    >
+                      <Edit3 size={14} /> تعديل
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={async () => {
+                        await apiFetch(`/api/admin/adhkar/${d.id}`, { method: 'DELETE' });
+                        notify('تم حذف الذكر');
+                        loadAdminData();
+                      }}
+                    >
+                      <Trash2 size={14} /> حذف
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -385,41 +499,84 @@ export function AdminDashboardPage() {
               style={{ padding: 22, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}
               onSubmit={async (e) => {
                 e.preventDefault();
-                await apiFetch('/api/admin/articles', { method: 'POST', body: JSON.stringify(newArticle) });
+                if (editingArticleId) {
+                  await apiFetch(`/api/admin/articles/${editingArticleId}`, { method: 'PUT', body: JSON.stringify(newArticle) });
+                  notify('تم تحديث المقال بنجاح ✓');
+                  setEditingArticleId(null);
+                } else {
+                  await apiFetch('/api/admin/articles', { method: 'POST', body: JSON.stringify(newArticle) });
+                  notify('تم نشر المقال بنجاح ✓');
+                }
                 setNewArticle({ title: '', excerpt: '', content: '', category: 'تأملات قرآنية', author: 'إدارة نور القرآن', read_minutes: 4 });
-                notify('تم نشر المقال بنجاح ✓');
                 loadAdminData();
               }}
             >
-              <h3 style={{ gridColumn: '1 / -1', margin: 0 }}>نشر مقال أو محتوى جديد</h3>
+              <h3 style={{ gridColumn: '1 / -1', margin: 0 }}>
+                {editingArticleId ? 'تعديل المقال' : 'نشر مقال أو محتوى جديد'}
+              </h3>
               <input className="input" placeholder="عنوان المقال" value={newArticle.title} onChange={(e) => setNewArticle({ ...newArticle, title: e.target.value })} required />
               <input className="input" placeholder="التصنيف" value={newArticle.category} onChange={(e) => setNewArticle({ ...newArticle, category: e.target.value })} />
               <input className="input" placeholder="الكاتب" value={newArticle.author} onChange={(e) => setNewArticle({ ...newArticle, author: e.target.value })} />
               <input className="input" style={{ gridColumn: '1 / -1' }} placeholder="ملخص المقال" value={newArticle.excerpt} onChange={(e) => setNewArticle({ ...newArticle, excerpt: e.target.value })} required />
               <textarea className="textarea" style={{ gridColumn: '1 / -1' }} rows={4} placeholder="محتوى المقال الكامل" value={newArticle.content} onChange={(e) => setNewArticle({ ...newArticle, content: e.target.value })} required />
-              <button type="submit" className="btn btn-primary" style={{ justifySelf: 'start' }}>
-                <Plus size={16} /> نشر المقال
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-primary">
+                  {editingArticleId ? <Save size={16} /> : <Plus size={16} />}
+                  <span>{editingArticleId ? 'حفظ التعديلات' : 'نشر المقال'}</span>
+                </button>
+                {editingArticleId && (
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => {
+                      setEditingArticleId(null);
+                      setNewArticle({ title: '', excerpt: '', content: '', category: 'تأملات قرآنية', author: 'إدارة نور القرآن', read_minutes: 4 });
+                    }}
+                  >
+                    إلغاء
+                  </button>
+                )}
+              </div>
             </form>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {articles.map((art) => (
-                <div key={art.id} className="card" style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <div key={art.id} className="card" style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <div>
                     <span className="badge badge-emerald">{art.category}</span> <strong>{art.title}</strong>
                     <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: 4 }}>{art.excerpt}</div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={async () => {
-                      await apiFetch(`/api/admin/articles/${art.id}`, { method: 'DELETE' });
-                      notify('تم حذف المقال');
-                      loadAdminData();
-                    }}
-                  >
-                    <Trash2 size={14} /> حذف
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-gold btn-sm"
+                      onClick={() => {
+                        setEditingArticleId(art.id);
+                        setNewArticle({
+                          title: art.title,
+                          excerpt: art.excerpt,
+                          content: art.content || '',
+                          category: art.category,
+                          author: art.author,
+                          read_minutes: art.read_minutes,
+                        });
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                    >
+                      <Edit3 size={14} /> تعديل
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={async () => {
+                        await apiFetch(`/api/admin/articles/${art.id}`, { method: 'DELETE' });
+                        notify('تم حذف المقال');
+                        loadAdminData();
+                      }}
+                    >
+                      <Trash2 size={14} /> حذف
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
