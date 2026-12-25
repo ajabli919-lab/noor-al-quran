@@ -41,6 +41,7 @@ export function MushafPage() {
   const [quickResults, setQuickResults] = useState<Ayah[]>([]);
   const [tafsirTarget, setTafsirTarget] = useState<{ surah: number; ayah: number } | null>(null);
   const [savedToast, setSavedToast] = useState(false);
+  const [hizbStarts, setHizbStarts] = useState<Array<{ hizb_number: number; surah_number: number; surah_name_ar: string; ayah_number: number; page: number }>>([]);
 
   const {
     theme,
@@ -55,6 +56,9 @@ export function MushafPage() {
 
   useEffect(() => {
     apiFetch<{ surahs: Surah[] }>('/api/surahs').then((r) => setSurahs(r.surahs)).catch(() => {});
+    apiFetch<{ hizbQuarters: Array<{ hizb_number: number; quarter_index: number; surah_number: number; surah_name_ar: string; ayah_number: number; page: number }> }>('/api/mushaf/index')
+      .then((r) => setHizbStarts(r.hizbQuarters.filter((q) => q.quarter_index === 0)))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -366,6 +370,25 @@ export function MushafPage() {
               ))}
             </select>
 
+            {/* Select Hizb */}
+            {hizbStarts.length > 0 && (
+              <select
+                id="mushaf-hizb-picker"
+                className="select"
+                value={Math.ceil((ayahs[0]?.hizb_quarter || 1) / 4)}
+                onChange={(e) => {
+                  const h = hizbStarts.find((item) => item.hizb_number === Number(e.target.value));
+                  if (h) navigate(`/mushaf/page/${h.page}`);
+                }}
+              >
+                {hizbStarts.map((h) => (
+                  <option key={h.hizb_number} value={h.hizb_number}>
+                    الحزب {toArabicDigits(h.hizb_number)} ({h.surah_name_ar})
+                  </option>
+                ))}
+              </select>
+            )}
+
             {/* Jump to Page */}
             <form onSubmit={handlePageJump} style={{ display: 'flex', gap: 6 }}>
               <input
@@ -537,7 +560,10 @@ export function MushafPage() {
                     )}
 
                     <div className="quran-uthmani-flow" style={{ fontSize: `${fontSize}px` }}>
-                      {group.items.map((ayah) => {
+                      {group.items.map((ayah, idx) => {
+                        const prevAyah = idx > 0 ? group.items[idx - 1] : null;
+                        const showPageBreak =
+                          mode !== 'page' && prevAyah && prevAyah.page !== ayah.page;
                         const displayText = formatAyahDisplayText(
                           ayah.surah_number,
                           ayah.ayah_number,
@@ -546,21 +572,41 @@ export function MushafPage() {
                         const isActive = activeAyahKey === ayah.ayah_key;
                         const fav = isFavorite(ayah.ayah_key);
                         return (
-                          <span
-                            key={ayah.id}
-                            id={`ayah-${ayah.ayah_key}`}
-                            className={`ayah-span ${isActive ? 'active-ayah' : ''}`}
-                            onClick={() =>
-                              setTafsirTarget({ surah: ayah.surah_number, ayah: ayah.ayah_number })
-                            }
-                            title="اضغط لعرض التفسير والاستماع للآية"
-                          >
-                            {displayText}
-                            <span className="ayah-end-badge">
-                              ﴿{toArabicDigits(ayah.ayah_number)}
-                              {fav ? ' ★' : ''}﴾
-                            </span>{' '}
-                          </span>
+                          <React.Fragment key={ayah.id}>
+                            {showPageBreak && (
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  fontFamily: 'var(--font-ui)',
+                                  fontSize: '0.78rem',
+                                  fontWeight: 700,
+                                  color: 'var(--gold-600)',
+                                  background: 'var(--gold-100)',
+                                  border: '1px solid var(--border-gold)',
+                                  borderRadius: 999,
+                                  padding: '1px 10px',
+                                  marginInline: 8,
+                                  verticalAlign: 'middle',
+                                }}
+                              >
+                                صفحة {toArabicDigits(ayah.page)}
+                              </span>
+                            )}
+                            <span
+                              id={`ayah-${ayah.ayah_key}`}
+                              className={`ayah-span ${isActive ? 'active-ayah' : ''}`}
+                              onClick={() =>
+                                setTafsirTarget({ surah: ayah.surah_number, ayah: ayah.ayah_number })
+                              }
+                              title="اضغط لعرض التفسير والاستماع للآية"
+                            >
+                              {displayText}
+                              <span className="ayah-end-badge">
+                                ﴿{toArabicDigits(ayah.ayah_number)}
+                                {fav ? ' ★' : ''}﴾
+                              </span>{' '}
+                            </span>
+                          </React.Fragment>
                         );
                       })}
                     </div>
